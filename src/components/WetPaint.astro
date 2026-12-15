@@ -1,0 +1,503 @@
+---
+// Temporary maintenance page: a wall being repainted, coat after coat.
+const favicon =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232337c6' d='M4 4H28V13Q28 15 26 15Q24 15 24 13V12H21V22A2.5 2.5 0 0 1 16 22V12H12V16A2 2 0 0 1 8 16V12H4Z'/%3E%3C/svg%3E";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wet paint · back soon</title>
+    <meta name="description" content="This site is closed for a fresh coat of paint. Back soon." />
+    <meta name="theme-color" content="#ebe5d8" />
+    <link rel="icon" href={favicon} />
+  </head>
+  <body>
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <canvas id="fx" aria-hidden="true"></canvas>
+
+    <main class="sign">
+      <p class="kicker"><span>Notice</span><span>leochilds.github.io</span></p>
+      <h1>Wet<br />paint</h1>
+      <p class="lede">This site is closed for a fresh coat.</p>
+      <p>Please don’t lean on anything. It’ll be dry and back open soon.</p>
+      <p class="status">
+        <span><i class="swatch"></i><span id="coat">Coat 01 · Ultramarine</span></span>
+        <span id="pct">0%</span>
+      </p>
+      <p class="hint">Drag anywhere to test the next colour.</p>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --paint: #2337c6;
+    color-scheme: light;
+  }
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #ebe5d8;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+  #wall {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  #fx {
+    pointer-events: none;
+  }
+
+  .sign {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: min(25rem, 84vw);
+    box-sizing: border-box;
+    padding: 2.1rem 2rem 1.6rem;
+    transform: translate(-50%, -50%) rotate(-2.5deg);
+    background:
+      radial-gradient(120% 90% at 30% 20%, #fffdf8 0%, #f6f1e5 70%, #efe8d8 100%);
+    box-shadow:
+      0 1px 1px rgb(0 0 0 / 0.08),
+      0 18px 34px -14px rgb(0 0 0 / 0.45);
+    color: #1d1b18;
+    font: 400 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  /* Two strips of masking tape holding the sign up. */
+  .sign::before,
+  .sign::after {
+    content: "";
+    position: absolute;
+    top: -13px;
+    width: 92px;
+    height: 28px;
+    background: rgb(231 219 180 / 0.85);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+    clip-path: polygon(
+      0 8%, 6% 0, 12% 10%, 18% 2%, 100% 0, 96% 20%, 100% 40%, 95% 62%,
+      100% 82%, 94% 100%, 0 100%, 5% 78%, 0 58%, 4% 36%
+    );
+  }
+  .sign::before {
+    left: -24px;
+    transform: rotate(-33deg);
+  }
+  .sign::after {
+    right: -24px;
+    transform: rotate(29deg);
+  }
+
+  .sign p {
+    margin: 0 0 0.6rem;
+  }
+  .kicker,
+  .status {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font: 600 0.7rem/1 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .kicker {
+    padding-bottom: 0.65rem;
+    border-bottom: 2px solid currentColor;
+  }
+  h1 {
+    margin: 0.9rem 0 1rem;
+    color: var(--paint);
+    font: 900 clamp(3.6rem, 17vw, 6.2rem) / 0.84 Impact, Haettenschweiler,
+      "Arial Narrow Bold", "Helvetica Neue", system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    transition: color 1.4s ease;
+  }
+  .lede {
+    font-weight: 650;
+    font-size: 1.1rem;
+  }
+  .status {
+    margin-top: 1.2rem !important;
+    padding-top: 0.75rem;
+    border-top: 1px dashed rgb(0 0 0 / 0.35);
+    align-items: center;
+    letter-spacing: 0.1em;
+  }
+  .swatch {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.55em;
+    vertical-align: -0.1em;
+    border-radius: 2px;
+    background: var(--paint);
+    transition: background 1.4s ease;
+  }
+  .hint {
+    margin: 0.7rem 0 0 !important;
+    color: #5f5a51;
+    font-size: 0.85rem;
+    font-style: italic;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    h1,
+    .swatch {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const PAINTS = [
+    { name: "Ultramarine", hex: "#2337c6" },
+    { name: "Vermilion", hex: "#d8431f" },
+    { name: "Viridian", hex: "#17735a" },
+    { name: "Ochre", hex: "#c58a12" },
+    { name: "Plum", hex: "#6d2a5e" },
+    { name: "Deep teal", hex: "#0f5c73" },
+  ];
+  const WALL = "#ebe5d8";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const wall = document.getElementById("wall") as HTMLCanvasElement;
+  const fx = document.getElementById("fx") as HTMLCanvasElement;
+  const wctx = wall.getContext("2d")!;
+  const fctx = fx.getContext("2d")!;
+  const coatEl = document.getElementById("coat")!;
+  const pctEl = document.getElementById("pct")!;
+
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+  function shade(hex: string, amt: number) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v: number) =>
+      Math.round(Math.min(255, Math.max(0, amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+    return `rgb(${ch(n >> 16)} ${ch((n >> 8) & 255)} ${ch(n & 255)})`;
+  }
+
+  // A tile of grey grain, reused for the plaster and for roller texture.
+  const grain = (() => {
+    const s = 160;
+    const c = document.createElement("canvas");
+    c.width = c.height = s;
+    const g = c.getContext("2d")!;
+    const img = g.createImageData(s, s);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() < 0.5 ? 0 : 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = Math.random() * 60;
+    }
+    g.putImageData(img, 0, 0);
+    return wctx.createPattern(c, "repeat")!;
+  })();
+
+  let W = 0;
+  let H = 0;
+  let rw = 120; // roller width
+
+  function plaster(x: number, y: number, w: number, h: number) {
+    wctx.fillStyle = WALL;
+    wctx.fillRect(x, y, w, h);
+    wctx.globalAlpha = 0.35;
+    wctx.fillStyle = grain;
+    wctx.fillRect(x, y, w, h);
+    wctx.globalAlpha = 1;
+  }
+
+  function resize() {
+    const old = document.createElement("canvas");
+    old.width = wall.width;
+    old.height = wall.height;
+    if (old.width) old.getContext("2d")!.drawImage(wall, 0, 0);
+
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = innerWidth;
+    H = innerHeight;
+    for (const c of [wall, fx]) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+      c.style.width = W + "px";
+      c.style.height = H + "px";
+    }
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    plaster(0, 0, W, H);
+    if (old.width) {
+      wctx.save();
+      wctx.setTransform(1, 0, 0, 1, 0, 0);
+      wctx.drawImage(old, 0, 0);
+      wctx.restore();
+    }
+    rw = Math.max(90, Math.min(170, W / 7));
+  }
+
+  // ---- Roller -------------------------------------------------------------
+
+  let coat = 0;
+  let paint = PAINTS[0];
+  let sweep = 1; // 1: left to right, -1: right to left
+  let x = 0; // left edge of the current column
+  let y = 0; // roller centre
+  let vdir = 1; // 1: rolling down, -1: rolling up
+  let drying = 0; // seconds left before the next coat starts
+  const seed = Math.random() * 100;
+
+  const step = () => rw * 0.82;
+  const startX = () => (sweep > 0 ? -rw * 0.15 : W - rw * 0.85);
+  const columnDone = () => (vdir > 0 ? y > H + 40 : y < -40);
+  const coatDone = () => (sweep > 0 ? x >= W : x + rw <= 0);
+
+  function startCoat() {
+    paint = PAINTS[coat % PAINTS.length];
+    document.documentElement.style.setProperty("--paint", paint.hex);
+    coatEl.textContent = `Coat ${String(coat + 1).padStart(2, "0")} · ${paint.name}`;
+    x = startX();
+    vdir = 1;
+    y = -40;
+  }
+
+  function roll(y0: number, y1: number) {
+    // Whole, non-overlapping pixel rows, so translucent segments don't band.
+    const top = Math.round(Math.min(y0, y1));
+    const h = Math.round(Math.max(y0, y1)) - top;
+    if (h <= 0) return;
+    const along = vdir > 0 ? (y + 40) / (H + 80) : 1 - (y + 40) / (H + 80);
+    const wob = Math.sin(top * 0.013 + seed + x) * 2.5;
+    // The roller runs dry along each column, letting the old coat ghost through.
+    wctx.globalAlpha = 1 - along * 0.24;
+    wctx.fillStyle = paint.hex;
+    wctx.fillRect(x + wob, top, rw, h);
+    wctx.globalAlpha = 0.12;
+    wctx.fillStyle = grain;
+    wctx.fillRect(x + wob, top, rw, h);
+    // Tram lines where the roller's edges squeeze out extra paint.
+    wctx.globalAlpha = 0.22;
+    wctx.fillStyle = shade(paint.hex, -0.3);
+    wctx.fillRect(x + wob, top, 1.5, h);
+    wctx.fillRect(x + wob + rw - 1.5, top, 1.5, h);
+    wctx.globalAlpha = 1;
+  }
+
+  function drawRoller() {
+    const c = fctx;
+    const rh = Math.max(24, rw * 0.22);
+    const cx = x + rw / 2;
+    const neck = y + rh * 2.6;
+
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.strokeStyle = "#8d9299";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(x + rw - 4, y);
+    c.lineTo(x + rw + 10, y);
+    c.lineTo(x + rw + 10, y + rh * 0.9);
+    c.lineTo(cx + 8, neck);
+    c.stroke();
+
+    c.strokeStyle = "#b48a57";
+    c.lineWidth = 8;
+    c.beginPath();
+    c.moveTo(cx + 2, neck + 80);
+    c.lineTo(cx - 14, neck + 1400);
+    c.stroke();
+
+    c.strokeStyle = "#23221f";
+    c.lineWidth = 13;
+    c.beginPath();
+    c.moveTo(cx + 8, neck);
+    c.lineTo(cx + 2, neck + 90);
+    c.stroke();
+
+    const g = c.createLinearGradient(0, y - rh / 2, 0, y + rh / 2);
+    g.addColorStop(0, shade(paint.hex, 0.35));
+    g.addColorStop(0.35, paint.hex);
+    g.addColorStop(1, shade(paint.hex, -0.4));
+    c.fillStyle = g;
+    c.beginPath();
+    c.roundRect(x, y - rh / 2, rw, rh, rh * 0.35);
+    c.fill();
+    c.globalAlpha = 0.25;
+    c.fillStyle = grain;
+    c.fill();
+    c.globalAlpha = 1;
+    c.fillStyle = "#6f747b";
+    c.fillRect(x - 3, y - rh / 2 + 3, 4, rh - 6);
+    c.fillRect(x + rw - 1, y - rh / 2 + 3, 4, rh - 6);
+  }
+
+  // ---- Drips --------------------------------------------------------------
+
+  type Drip = { x: number; y: number; r: number; v0: number; len: number; max: number; color: string };
+  let drips: Drip[] = [];
+
+  function drip(px: number, py: number, hex: string) {
+    if (reduced || drips.length > 60) return;
+    drips.push({
+      x: px,
+      y: py,
+      r: rand(1.4, 3.6),
+      v0: rand(35, 90),
+      len: 0,
+      max: Math.random() < 0.2 ? rand(120, 320) : rand(14, 90),
+      color: shade(hex, -0.12),
+    });
+  }
+
+  function updateDrips(dt: number) {
+    for (const d of drips) {
+      const remain = 1 - d.len / d.max;
+      const v = d.v0 * Math.pow(Math.max(remain, 0), 0.6) * rand(0.5, 1.5);
+      const ny = d.y + v * dt;
+      wctx.strokeStyle = d.color;
+      wctx.lineCap = "round";
+      wctx.lineWidth = d.r * 2 * (0.8 + 0.2 * remain);
+      wctx.beginPath();
+      wctx.moveTo(d.x, d.y);
+      wctx.lineTo(d.x, ny);
+      wctx.stroke();
+      d.len += ny - d.y;
+      d.y = ny;
+      if (v < 1.5 || remain <= 0) {
+        // Leave a bead where it stopped.
+        wctx.fillStyle = d.color;
+        wctx.beginPath();
+        wctx.arc(d.x, d.y + d.r * 0.3, d.r * 1.35, 0, Math.PI * 2);
+        wctx.fill();
+        d.max = -1;
+      }
+    }
+    drips = drips.filter((d) => d.max > 0);
+
+    // Wet, glossy heads on the overlay.
+    for (const d of drips) {
+      fctx.fillStyle = d.color;
+      fctx.beginPath();
+      fctx.arc(d.x, d.y + d.r * 0.3, d.r * 1.35, 0, Math.PI * 2);
+      fctx.fill();
+      fctx.fillStyle = "rgb(255 255 255 / 0.55)";
+      fctx.beginPath();
+      fctx.arc(d.x - d.r * 0.4, d.y - d.r * 0.1, d.r * 0.4, 0, Math.PI * 2);
+      fctx.fill();
+    }
+  }
+
+  // ---- Visitor's brush ----------------------------------------------------
+
+  const bristles = Array.from({ length: 14 }, () => ({
+    off: rand(-1, 1),
+    w: rand(1.2, 3.8),
+    a: rand(0.45, 0.95),
+  }));
+  let last: { x: number; y: number } | null = null;
+
+  function brush(ax: number, ay: number, bx: number, by: number) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const hex = PAINTS[(coat + 1) % PAINTS.length].hex;
+    const half = 13;
+    wctx.strokeStyle = hex;
+    wctx.lineCap = "round";
+    for (const b of bristles) {
+      wctx.globalAlpha = b.a;
+      wctx.lineWidth = b.w;
+      wctx.beginPath();
+      wctx.moveTo(ax + nx * b.off * half, ay + ny * b.off * half);
+      wctx.lineTo(bx + nx * b.off * half, by + ny * b.off * half);
+      wctx.stroke();
+    }
+    wctx.globalAlpha = 1;
+    if (Math.random() < len * 0.006) drip(bx + rand(-half, half), by, hex);
+  }
+
+  wall.addEventListener("pointerdown", (e) => {
+    last = { x: e.clientX, y: e.clientY };
+    brush(last.x, last.y, last.x + 0.5, last.y + 0.5);
+    wall.setPointerCapture(e.pointerId);
+  });
+  wall.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    brush(last.x, last.y, e.clientX, e.clientY);
+    last = { x: e.clientX, y: e.clientY };
+  });
+  const lift = () => (last = null);
+  wall.addEventListener("pointerup", lift);
+  wall.addEventListener("pointercancel", lift);
+
+  // ---- Main loop ----------------------------------------------------------
+
+  let shownPct = -1;
+  function setPct(p: number) {
+    const n = Math.round(Math.max(0, Math.min(1, p)) * 100);
+    if (n === shownPct) return;
+    shownPct = n;
+    pctEl.textContent = n + "%";
+  }
+
+  let prev = performance.now();
+  function frame(now: number) {
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+    fctx.clearRect(0, 0, W, H);
+
+    if (drying > 0) {
+      drying -= dt;
+      if (drying <= 0) {
+        coat++;
+        sweep = -sweep;
+        startCoat();
+        setPct(0);
+      }
+    } else {
+      const ny = y + vdir * (H / 1.5 + 260) * dt;
+      roll(y, ny);
+      y = ny;
+      if (Math.random() < 1.1 * dt) drip(x + rand(8, rw - 8), y, paint.hex);
+      if (columnDone()) {
+        x += sweep * step();
+        vdir = -vdir;
+        y = vdir > 0 ? -40 : H + 40;
+      }
+      if (coatDone()) {
+        drying = 3;
+        pctEl.textContent = "Drying…";
+        shownPct = -1;
+      } else {
+        drawRoller();
+        const done = sweep > 0 ? (x + rw * 0.15) / W : (W - x - rw * 0.85) / W;
+        setPct(done);
+      }
+    }
+
+    updateDrips(dt);
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  addEventListener("resize", resize);
+  startCoat();
+
+  if (reduced) {
+    // No roller: show a finished coat and let the visitor paint by hand.
+    while (!coatDone()) {
+      roll(-40, H + 40);
+      x += sweep * step();
+    }
+    pctEl.textContent = "Drying…";
+  } else {
+    requestAnimationFrame(frame);
+  }
+</script>
